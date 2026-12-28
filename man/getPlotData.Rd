@@ -7,7 +7,9 @@
 getPlotData(symbolName, pathToGdx = ".", ...)
 }
 \arguments{
-\item{symbolName}{The name of a symbol to be extracted from gdx.}
+\item{symbolName}{The name of a symbol to be extracted from gdx. If a vector of names is given, the first symbol
+that exists in the gdx is used (like \code{format = "first_found"} in \code{gdx2::readGDX}).
+This allows reading symbols that have been renamed, e.g. \code{c("p80_pvp_iter", "p80_pvp_itr")}.}
 
 \item{pathToGdx}{Path to one or more gdx files or a a path to a folder with fulldata gdx files. If multiple paths
 are provided each one represents data after a specific iteration. The order of paths should match
@@ -19,7 +21,8 @@ second iteration etc. If the path to a folder is given the fulldata gdx files in
 \value{
 A data frame with data from the given gdx file(s). If multiple gdx files are provided an additional
         "iteration" column is added. The iteration value will be 1 for data rows from the first gdx, 2 for the second
-        etc. The last column will always be the actual value column called <symbolName>.
+        etc. The last column will always be the actual value column called <symbolName>, or <symbolName[1]> if several
+        names are given, no matter which of them was found.
 }
 \description{
 Get ready-to-plot data from one or more gdx files.

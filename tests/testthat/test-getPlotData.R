@@ -62,3 +62,36 @@ test_that("getPlotData works for multiple gdx files", {
   actual2 <- getPlotData("testSymbolName", tempDir)
   expect_equal(actual2, expected)
 })
+
+test_that("getPlotData uses the first symbol name that exists in the gdx", {
+  tempDir <- withr::local_tempdir()
+
+  testData <- data.frame(
+    iteration = as.factor(rep(1:2, each = 2)),
+    region = as.factor(c("ABC", "XYZ")),
+    testSymbolName = rep(1:2, each = 2) + 0.1
+  )
+  attr(testData, "symName") <- "testSymbolName"
+  attr(testData, "domains") <- c("iteration", "region")
+  testFile <- file.path(tempDir, "fulldata.gdx")
+  piamutils::writeDfToGDXparameter(testData, gdxFileName = testFile,
+                                   paramName = "testSymbolName", valueCol = "testSymbolName")
+
+  expected <- data.frame(
+    iteration = rep(1:2, each = 2),
+    region = c("ABC", "XYZ"),
+    testSymbolName = rep(1:2, each = 2) + 0.1
+  )
+
+  # new name does not exist (yet), old name is found; value column carries the first name
+  actual <- getPlotData(c("newSymbolName", "testSymbolName"), testFile)
+  expect_equal(names(actual), c("iteration", "region", "newSymbolName"))
+  expect_equal(actual$newSymbolName, expected$testSymbolName)
+
+  # first name exists: it is used as is
+  expect_equal(getPlotData(c("testSymbolName", "otherSymbolName"), testFile), expected)
+
+  # no name exists
+  expect_error(getPlotData(c("a", "b"), testFile), "None of the symbols")
+  expect_error(getPlotData("a", testFile))
+})

@@ -2,7 +2,9 @@
 #'
 #' Get ready-to-plot data from one or more gdx files.
 #'
-#' @param symbolName The name of a symbol to be extracted from gdx.
+#' @param symbolName The name of a symbol to be extracted from gdx. If a vector of names is given, the first symbol
+#'                   that exists in the gdx is used (like \code{format = "first_found"} in \code{gdx2::readGDX}).
+#'                   This allows reading symbols that have been renamed, e.g. \code{c("p80_pvp_iter", "p80_pvp_itr")}.
 #' @param pathToGdx  Path to one or more gdx files or a a path to a folder with fulldata gdx files. If multiple paths
 #'                   are provided each one represents data after a specific iteration. The order of paths should match
 #'                   iteration order, e.g. pathToGdx[1] should hold data for the first iteration, pathToGdx[2] for the
@@ -10,12 +12,13 @@
 #' @param ...        Additional arguments passed to piamtutils::readGdxToDf
 #' @return A data frame with data from the given gdx file(s). If multiple gdx files are provided an additional
 #'         "iteration" column is added. The iteration value will be 1 for data rows from the first gdx, 2 for the second
-#'         etc. The last column will always be the actual value column called <symbolName>.
+#'         etc. The last column will always be the actual value column called <symbolName>, or <symbolName[1]> if several
+#'         names are given, no matter which of them was found.
 #' @author Pascal Sauer
 #' @export
 getPlotData <- function(symbolName, pathToGdx = ".", ...) {
   stopifnot(
-    length(symbolName) == 1,
+    length(symbolName) >= 1,
     length(pathToGdx) > 0,
     all(file.exists(pathToGdx)),
     length(pathToGdx) == 1 || all(endsWith(pathToGdx, ".gdx"))
@@ -34,9 +37,24 @@ getPlotData <- function(symbolName, pathToGdx = ".", ...) {
     }
   }
 
+  # read the first of symbolName that exists in a gdx file, value column is named after symbolName[1]
+  readFirstFound <- function(gdx) {
+    for (name in symbolName) {
+      result <- tryCatch(piamutils::readGdxToDf(name, gdx, ...), error = function(e) e)
+      if (!inherits(result, "error")) {
+        if (name != symbolName[1] && name %in% names(result)) {
+          names(result)[names(result) == name] <- symbolName[1]
+        }
+        return(result)
+      }
+      if (length(symbolName) == 1) stop(result)
+    }
+    stop("None of the symbols ", paste(symbolName, collapse = ", "), " found in ", gdx, call. = FALSE)
+  }
+
   # read one or more gdx files
   if (length(pathToGdx) == 1) {
-    plotData <- piamutils::readGdxToDf(symbolName, pathToGdx, ...)
+    plotData <- readFirstFound(pathToGdx)
   } else {
     plotData <- NULL
     for (i in seq_along(pathToGdx)) {
@@ -48,7 +66,7 @@ getPlotData <- function(symbolName, pathToGdx = ".", ...) {
         )
       }
 
-      gdxContent <- piamutils::readGdxToDf(symbolName, pathToGdx[[i]], ...)
+      gdxContent <- readFirstFound(pathToGdx[[i]])
       gdxContent["iteration"] <- i
       plotData <- rbind(plotData, gdxContent)
     }
@@ -61,7 +79,7 @@ getPlotData <- function(symbolName, pathToGdx = ".", ...) {
   plotData["iteration"] <- as.integer(plotData[["iteration"]])
 
   # move actual value column (called <symbolName>) to the end
-  valueColumnIndex <- which(names(plotData) == symbolName)
+  valueColumnIndex <- which(names(plotData) == symbolName[1])
   stopifnot(identical(length(valueColumnIndex), 1L))
   plotData <- plotData[c(seq_along(plotData)[-valueColumnIndex], valueColumnIndex)]
   return(plotData)
